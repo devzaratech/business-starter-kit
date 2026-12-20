@@ -27,7 +27,10 @@ container facts and independent network-side peer records. Derive attached
 network IDs and running state from container inspect. Get the network-side
 peer IP and subnet from network inspect and IPAM. Compare the ID recorded by
 each container with an image inspection of that exact ID and carry the
-normalized repository digests. The admitted immutable image reference must
+normalized repository digests. Within each collection, every inspection of
+the same image ID must report the same complete set across all deployments.
+Order and duplicates do not affect identity. Conflicting sets fail with
+`OBSERVATION_CONTRADICTORY`. The admitted immutable image reference must
 match the container's configured image reference and a matching repository
 digest for that image object. Missing evidence fails closed. Do not substitute
 desired values from inventory for observed fields, or echo the requested

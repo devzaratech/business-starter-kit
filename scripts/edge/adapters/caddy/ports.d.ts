@@ -68,6 +68,7 @@ export interface RuntimeObservation {
       imageId: string;
       inspectedImageId: string;
       imageRef: string;
+      /** Complete repository digest set for this image ID, shared across the collection. */
       repoDigests: string[];
       running: boolean;
       networks: Array<{ name: string; id: string }>;

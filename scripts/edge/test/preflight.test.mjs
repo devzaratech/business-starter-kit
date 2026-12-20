@@ -144,6 +144,25 @@ test('unsafe endpoints and images with no matching immutable reference are rejec
   await rejected(wrongImageId, 'ARTIFACT_MISMATCH');
 });
 
+for (const otherDeployment of [0, 1]) {
+  test(`shared image evidence must agree ${otherDeployment ? 'across deployments' : 'within a deployment'}`, async () => {
+    const s = setup();
+    const a = s.deployments[0].containers[0];
+    const b = s.deployments[otherDeployment].containers[1];
+    assert.notEqual(a.imageRef, b.imageRef);
+    b.imageId = b.inspectedImageId = a.imageId;
+    await rejected(s, 'OBSERVATION_CONTRADICTORY');
+    assert.ok(!s.calls.includes('validate'));
+
+    a.repoDigests = [a.imageRef, b.imageRef];
+    b.repoDigests = [b.imageRef, a.imageRef];
+    const result = await s.run();
+    assert.equal(result.state, 'passed');
+    b.repoDigests.push(a.imageRef);
+    assert.deepEqual(await s.run(), result);
+  });
+}
+
 test('container-side IP and network-side peer/IPAM evidence must agree', async () => {
   for (const [key, value] of [['ipv4', '172.20.0.3'], ['networkId', 'a'.repeat(64)], ['subnet', '172.20.0.0/25']]) {
     const s = setup();

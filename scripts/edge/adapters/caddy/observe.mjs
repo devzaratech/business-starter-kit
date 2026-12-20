@@ -54,6 +54,7 @@ export function runtimeBundle(sample, candidate, scope, entries, started, finish
 // Call after the B1 renderer verifies ES2 object ownership and expected topology.
 export function verifyTopology(sample, runtime) {
   const byPlan = new Map(sample.deployments.map(d => [d.planId, d]));
+  const images = new Map();
   for (const { entry, objects, addresses } of runtime.deployments) {
     const { containers: facts, ingressPeers } = byPlan.get(entry.plan.planId);
     const containers = objects.filter(o => o.kind === 'container');
@@ -74,6 +75,12 @@ export function verifyTopology(sample, runtime) {
       const workload = entry.plan.workloads.find(w => w.name === container.labels['dev.bsk.service']);
       if (!workload || fact.imageId !== fact.inspectedImageId || fact.imageRef !== workload.image ||
         !fact.repoDigests.includes(workload.image)) reject('ARTIFACT_MISMATCH');
+      // Normalize the worker-private clone so observation identity also uses set semantics.
+      if (fact.repoDigests.some(ref => typeof ref !== 'string' || !ref)) reject('OBSERVATION_CONTRADICTORY');
+      fact.repoDigests = [...new Set(fact.repoDigests)].sort();
+      const prior = images.get(fact.imageId);
+      if (prior && !isDeepStrictEqual(prior, fact.repoDigests)) reject('OBSERVATION_CONTRADICTORY');
+      images.set(fact.imageId, fact.repoDigests);
       const expected = networks.filter(n => container.networks.includes(n.name)).map(n => ({ name: n.name, id: n.id }));
       if (!equal(canonical(fact.networks, true), canonical(expected, true))) reject('OBSERVATION_CONTRADICTORY');
       const address = addresses.find(a => a.containerId === fact.containerId);
