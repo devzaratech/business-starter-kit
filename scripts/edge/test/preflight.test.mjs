@@ -5,6 +5,7 @@ import { secretMounts, validateSecretMount } from '../../compose/lib/secrets.mjs
 import { hash } from '../lib/model.mjs';
 import { runtimeObjects } from '../../compose/test-support/runtime.mjs';
 import { createCaddyPreflight } from '../adapters/caddy/preflight.mjs';
+import { renderCaddy } from '../adapters/caddy/render.mjs';
 
 function setup(f = caddyFixture()) {
   const calls = [];
@@ -324,6 +325,71 @@ test('validator fails closed for invalid config, unavailable tooling, timeouts a
   hung.options.validator.validate = (_, s) => { signal = s; return new Promise(() => {}); };
   await rejected(hung, 'PREFLIGHT_TIMEOUT', 'unavailable');
   assert.equal(signal.aborted, true);
+});
+
+test('the validator receives the exact B1 JSON bytes and matching render identity', async () => {
+  const s = setup();
+  const expected = renderCaddy(s.candidate, { snapshot: s.snapshot, runtime: s.runtime });
+  let received;
+  s.options.validator.validate = query => { received = query; return true; };
+  assert.equal((await s.run()).state, 'passed');
+  assert.equal(received.configJson, JSON.stringify(expected.config));
+  assert.equal(received.scope.renderId, expected.renderId);
+});
+
+test('pending reads and version probes receive cancellation at the preflight deadline', async () => {
+  await Promise.all(['readRegistry', 'readInventory', 'readRuntime', 'version'].map(async port => {
+    const s = setup();
+    s.options.timeoutMs = 2000;
+    let signal;
+    const target = port === 'version' ? s.options.validator : s.options;
+    target[port] = (...args) => { signal = args.at(-1); return new Promise(() => {}); };
+    await rejected(s, 'PREFLIGHT_TIMEOUT', port === 'version' ? 'unavailable' : 'not-performed');
+    assert.equal(signal?.aborted, true, port);
+    assert.ok(!s.calls.includes('validate'));
+  }));
+});
+
+test('non-boolean validator responses cannot authorize a render', async () => {
+  for (const response of [0, 'true', { valid: true }, undefined]) {
+    const s = setup();
+    s.options.validator.validate = () => response;
+    await rejected(s, 'CADDY_VALIDATOR_UNAVAILABLE', 'unavailable');
+  }
+});
+
+test('a same-revision inventory replacement on the third read invalidates validation', async () => {
+  const s = setup();
+  let reads = 0;
+  s.options.readInventory = () => {
+    const snapshot = structuredClone(s.inventory);
+    if (++reads === 3) snapshot.host.capacity.cpuMillis++;
+    return snapshot;
+  };
+  await rejected(s, 'INVENTORY_CHANGED', 'valid');
+  assert.equal(reads, 3);
+});
+
+test('individually fresh observations cannot go backwards across validation', async () => {
+  const s = setup();
+  s.options.validator.validate = () => { s.tick(-1); return true; };
+  await rejected(s, 'OBSERVATION_STALE', 'valid');
+});
+
+test('equivalent reordering between collections preserves preflight identity', async () => {
+  const s = multiHttp();
+  const before = await s.run();
+  assert.equal(before.state, 'passed');
+  s.options.validator.validate = () => {
+    for (const d of s.deployments.reverse()) {
+      d.addresses.reverse();
+      d.ingressPeers.reverse();
+      for (const c of d.containers.reverse()) c.networks.reverse();
+      for (const o of d.objects.reverse()) o.attachments?.reverse();
+    }
+    return true;
+  };
+  assert.deepEqual(await s.run(), before);
 });
 
 test('changes during validation invalidate a successful validator response', async () => {

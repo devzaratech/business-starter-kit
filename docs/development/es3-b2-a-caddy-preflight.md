@@ -127,7 +127,13 @@ even when preflight passes.
 ## Verification and next boundary
 
 Run `node --test scripts/edge/test/preflight.test.mjs` for injected observation
-and validator regressions, `npm run edge:test` for all edge tests, and
+and validator regressions. Node reported 11 tests at `d9ecfce` (the original
+PR summary counted 13 checks). The corrective suite has 23 tests, including
+shared images, scoped mounts, multiple HTTP workloads, exact validator input,
+port deadlines, invalid responses, final inventory replacement, clock
+regression and reordered evidence. These tests also run in the edge suite.
+
+Run `npm run edge:test` for all edge tests and
 `npm run architecture:test` for the provider and side-effect guards. Existing
 ordinary Linux and Windows CI discovers these tests. A synthetic validator
 returning true does not prove that Caddy accepts or serves the config. This
