@@ -84,7 +84,7 @@ export function createCaddyPreflight({ scope: configuredScope, readRegistry, rea
       const candidate = checkCandidate(input, snapshot);
       Object.assign(scope, { registryGeneration: candidate.registryGeneration, candidatePlanId: candidate.planId });
       const inventory = await call(readInventory, 'INVENTORY_UNAVAILABLE');
-      const entries = selectAdmissions(inventory, candidate);
+      const selections = selectAdmissions(inventory, candidate);
       const inventoryId = hash(inventory);
       scope.inventoryRevision = inventory.revision;
       const checkInventory = async () => {
@@ -95,9 +95,9 @@ export function createCaddyPreflight({ scope: configuredScope, readRegistry, rea
         const sampleScope = { ...scope };
         const started = now();
         const sample = await call(readRuntime, 'OBSERVATION_UNAVAILABLE', {
-          scope: { ...sampleScope }, plans: entries.map(e => ({ planId: e.plan.planId }))
+          scope: { ...sampleScope }, plans: selections.map(({ entry, serviceRef }) => ({ planId: entry.plan.planId, serviceRef }))
         });
-        const runtime = runtimeBundle(sample, candidate, sampleScope, entries, started, now());
+        const runtime = runtimeBundle(sample, candidate, sampleScope, selections, started, now());
         const render = renderCaddy(candidate, { snapshot, runtime });
         const identity = verifyTopology(sample, runtime);
         return { at: sample.collectedAt, render, identity };

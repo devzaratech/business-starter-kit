@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { canonical, compare, hash } from '../../lib/model.mjs';
-import { reject } from './resolve.mjs';
+import { inspectAddress, reject } from './resolve.mjs';
 
 const targetKey = t => JSON.stringify([t?.installationRef, t?.projectRef, t?.environmentRef, t?.deploymentRef]);
 const digest = /^sha256:[a-f0-9]{64}$/;
@@ -12,17 +12,18 @@ export function selectAdmissions(inventory, candidate) {
   if (!fields(inventory, ['version', 'host', 'revision', 'entries']) || inventory.version !== 1 ||
     inventory.host?.hostRef !== candidate.target.hostRef || !Number.isSafeInteger(inventory.revision) ||
     inventory.revision < 0 || !Array.isArray(inventory.entries) || inventory.entries.length > 1000) reject('INVENTORY_SCOPE');
-  const wanted = new Set(candidate.desired.routes.map(r => targetKey(r.upstream)));
+  // ES3-A validates that all routes for one deployment select the same service.
+  const wanted = new Map(candidate.desired.routes.map(r => [targetKey(r.upstream), r.upstream.serviceRef]));
   const entries = new Map();
   for (const entry of inventory.entries) {
     const key = targetKey(entry?.plan?.target);
     if (!wanted.has(key)) continue;
     if (entries.has(key)) reject('DEPLOYMENT_AMBIGUOUS');
     if (entry.plan.target.hostRef !== candidate.target.hostRef) reject('OWNERSHIP');
-    entries.set(key, entry);
+    entries.set(key, { entry, serviceRef: wanted.get(key) });
   }
   if (wanted.size !== entries.size) reject('DEPLOYMENT_MISSING');
-  return [...entries.values()].sort((a, b) => compare(a.plan.planId, b.plan.planId));
+  return [...entries.values()].sort((a, b) => compare(a.entry.plan.planId, b.entry.plan.planId));
 }
 
 // Restore the ES2 representation only in the private B1 input. The worker has
@@ -43,9 +44,9 @@ function composeObject(plan, object) {
   return { ...object, secretMounts };
 }
 
-export function runtimeBundle(sample, candidate, scope, entries, started, finished) {
+export function runtimeBundle(sample, candidate, scope, selections, started, finished) {
   if (!fields(sample, ['scope', 'collectedAt', 'deployments']) || !Array.isArray(sample.deployments) ||
-    sample.deployments.length !== entries.length) reject('OBSERVATION_INCOMPLETE');
+    sample.deployments.length !== selections.length) reject('OBSERVATION_INCOMPLETE');
   if (!equal(sample.scope, scope)) reject('OBSERVATION_SCOPE');
   if (![sample.collectedAt, started, finished].every(n => Number.isSafeInteger(n) && n >= 0) || sample.collectedAt < started ||
     sample.collectedAt > finished) reject('OBSERVATION_STALE');
@@ -58,11 +59,18 @@ export function runtimeBundle(sample, candidate, scope, entries, started, finish
       byPlan.has(deployment.planId)) reject('OBSERVATION_CONTRADICTORY');
     byPlan.set(deployment.planId, deployment);
   }
-  const deployments = entries.map(entry => {
+  const deployments = selections.map(({ entry, serviceRef }) => {
     const d = byPlan.get(entry.plan.planId);
     if (!d) reject('OBSERVATION_INCOMPLETE');
-    if (!Array.isArray(d.objects) || d.objects.length > 2200) reject('RUNTIME_INPUT');
-    return { entry, objects: d.objects.map(o => composeObject(entry.plan, o)), addresses: d.addresses };
+    if (!Array.isArray(d.objects) || d.objects.length > 2200 ||
+      !Array.isArray(d.addresses) || d.addresses.length > 1000) reject('RUNTIME_INPUT');
+    const workload = entry.plan.workloads.find(w => w.role === 'http' && w.serviceRef === serviceRef);
+    if (!workload) reject('ROLE_UNSUPPORTED');
+    const objects = d.objects.map(o => composeObject(entry.plan, o));
+    const selected = new Set(objects.filter(o => o?.kind === 'container' &&
+      o.labels?.['dev.bsk.service'] === workload.name).map(o => o.id));
+    // Only B1's address list is projected. Keep all objects and the full sample for ownership checks.
+    return { entry, objects, addresses: d.addresses.filter(a => selected.has(a?.containerId)) };
   });
   return { apiVersion: 'bsk.caddy.runtime/v0alpha1', candidatePlanId: candidate.planId,
     registryGeneration: candidate.registryGeneration,
@@ -74,11 +82,22 @@ export function runtimeBundle(sample, candidate, scope, entries, started, finish
 export function verifyTopology(sample, runtime) {
   const byPlan = new Map(sample.deployments.map(d => [d.planId, d]));
   const images = new Map();
-  for (const { entry, objects, addresses } of runtime.deployments) {
-    const { containers: facts, ingressPeers } = byPlan.get(entry.plan.planId);
+  for (const { entry, objects, addresses: selected } of runtime.deployments) {
+    const { containers: facts, ingressPeers, addresses } = byPlan.get(entry.plan.planId);
     const containers = objects.filter(o => o.kind === 'container');
     const networks = objects.filter(o => o.kind === 'network');
-    const expectedPeers = addresses.map(({ containerId, networkId, ipv4, subnet }) => ({ containerId, networkId, ipv4, subnet }));
+    const ingress = networks.find(n => n.name === entry.plan.compose.networks.ingress.name);
+    const members = new Set(ingress.attachments);
+    const ips = new Set();
+    const expectedPeers = addresses.map(a => {
+      inspectAddress(a);
+      const { containerId, networkId, ipv4, subnet } = a;
+      if (!members.delete(containerId) || networkId !== ingress.id || subnet !== selected[0].subnet ||
+        ips.has(ipv4)) reject('OBSERVATION_CONTRADICTORY');
+      ips.add(ipv4);
+      return { containerId, networkId, ipv4, subnet };
+    });
+    if (members.size) reject('OBSERVATION_CONTRADICTORY');
     if (!equal(canonical(ingressPeers, true), canonical(expectedPeers, true))) reject('OBSERVATION_CONTRADICTORY');
     if (facts.length !== containers.length) reject('OBSERVATION_CONTRADICTORY');
     const ids = new Set();
@@ -92,6 +111,7 @@ export function verifyTopology(sample, runtime) {
       if (!container) reject('OBSERVATION_CONTRADICTORY');
       ids.add(fact.containerId);
       const workload = entry.plan.workloads.find(w => w.name === container.labels['dev.bsk.service']);
+      if (container.labels['com.docker.compose.service'] !== workload?.name) reject('OBSERVATION_CONTRADICTORY');
       if (!workload || fact.imageId !== fact.inspectedImageId || fact.imageRef !== workload.image ||
         !fact.repoDigests.includes(workload.image)) reject('ARTIFACT_MISMATCH');
       // Normalize the worker-private clone so observation identity also uses set semantics.

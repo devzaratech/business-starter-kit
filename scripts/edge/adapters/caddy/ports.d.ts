@@ -62,6 +62,7 @@ export interface RuntimeObservation {
     objects: Array<Record<string, unknown> & {
       secretMounts?: Array<{ ref: string; sourceId: string; target: string; readOnly: true }>;
     }>;
+    /** All ingress members, including HTTP workloads not selected for routing. */
     addresses: TrustedComposeRuntime['deployments'][number]['addresses'];
     /** Independently normalized from ingress network inspect and IPAM. */
     ingressPeers: Array<{ containerId: string; networkId: string; ipv4: string; subnet: string }>;
@@ -86,7 +87,11 @@ export interface CaddyPreflightOptions {
   readRegistry: (signal: AbortSignal) => PortResult<unknown>;
   readInventory: (signal: AbortSignal) => PortResult<unknown>;
   /** Verify the configured engine identity on each collection. Report actual source and engine identities. */
-  readRuntime: (query: { scope: PreflightScope; plans: Array<{ planId: string }> }, signal: AbortSignal) => PortResult<RuntimeObservation>;
+  readRuntime: (query: {
+    scope: PreflightScope;
+    /** One candidate-derived logical service per admitted plan. Collect the entire deployment. */
+    plans: Array<{ planId: string; serviceRef: string }>;
+  }, signal: AbortSignal) => PortResult<RuntimeObservation>;
   /** Read-only operations on the same operator-pinned tool. No discovery, fallback or activation. */
   validator: {
     version: (signal: AbortSignal) => PortResult<string>;

@@ -38,9 +38,9 @@ function privateIPv4(n) {
   // RFC 1918 only: 10/8, 172.16/12 and 192.168/16.
   return (n >= 167772160 && n <= 184549375) || (n >= 2886729728 && n <= 2887778303) || (n >= 3232235520 && n <= 3232301055);
 }
-function addressPolicy(a) {
+export function inspectAddress(a) {
   if (!keys(a, ['containerId', 'networkId', 'ipv4', 'subnet', 'running', 'imageRef']) || !id(a.containerId) || !id(a.networkId)) reject('RUNTIME_INPUT');
-  if (a.running !== true || typeof a.subnet !== 'string') reject('ENDPOINT_POLICY');
+  if (typeof a.running !== 'boolean' || typeof a.subnet !== 'string') reject('ENDPOINT_POLICY');
   const match = /^([^/]+)\/([0-9]{1,2})$/.exec(a.subnet);
   if (!match) reject('ENDPOINT_POLICY');
   const prefix = Number(match[2]); const base = ipv4(match[1]); const address = ipv4(a.ipv4);
@@ -118,7 +118,8 @@ export function resolveComposeUpstreams(value, snapshot, runtime) {
       if (!network || containers.length !== w.resources.replicas) reject('INGRESS_ATTACHMENT');
       const endpoints = []; const seen = new Set();
       for (const a of d.addresses) {
-        const range = addressPolicy(a);
+        const range = inspectAddress(a);
+        if (!a.running) reject('ENDPOINT_POLICY');
         if (a.imageRef !== w.image) reject('ARTIFACT_MISMATCH');
         if (seen.has(a.containerId)) reject('ENDPOINT_AMBIGUOUS'); seen.add(a.containerId);
         const container = containers.find(o => o.id === a.containerId);

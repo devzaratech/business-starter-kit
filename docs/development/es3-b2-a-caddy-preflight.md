@@ -36,6 +36,25 @@ digest for that image object. Missing evidence fails closed. Do not substitute
 desired values from inventory for observed fields, or echo the requested
 source/engine IDs as evidence of what was connected.
 
+### Membership and routing
+
+Each runtime request includes one `{ planId, serviceRef }` per selected
+deployment. The adapter derives the logical service from the verified ES3-A
+candidate. Multiple bindings for that deployment select the same service.
+Resolve its HTTP workload by `serviceRef` because its Compose name may differ.
+
+Collect every normalized object and container fact in each selected plan.
+Report one container-side address and one independently inspected ingress
+peer per ingress member, including unselected HTTP workloads. Verify complete
+attachment sets on both ingress and data networks against ES2 ownership.
+Ingress addresses must be unique and agree on network ID and private subnet.
+No data-network address is eligible. Extra, missing or duplicate peers fail.
+
+Keep the complete collection for topology checks and observation identity.
+Pass only the selected workload's addresses to B1, which checks its running
+replicas, admitted port and image before producing any upstreams. The validator
+receives the render only after the complete collection passes verification.
+
 ### Secret mounts
 
 Keep full ES2 plans in trusted worker memory. Resolve each requested plan ID

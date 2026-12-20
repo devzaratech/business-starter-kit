@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { caddyFixture, recandidate, rebuild } from '../test-support/caddy.mjs';
 import { secretMounts, validateSecretMount } from '../../compose/lib/secrets.mjs';
 import { hash } from '../lib/model.mjs';
+import { runtimeObjects } from '../../compose/test-support/runtime.mjs';
 import { createCaddyPreflight } from '../adapters/caddy/preflight.mjs';
 
-function setup() {
-  const f = caddyFixture();
+function setup(f = caddyFixture()) {
   const calls = [];
   const scope = { ...f.runtime.target, engineRef: f.runtime.engineRef, sourceRef: 'synthetic-host-worker' };
   const inventory = f.inventory;
@@ -230,6 +230,79 @@ test('container-side IP and network-side peer/IPAM evidence must agree', async (
   }
   const missing = setup(); missing.deployments[0].ingressPeers.pop();
   await rejected(missing, 'OBSERVATION_CONTRADICTORY');
+});
+
+function multiHttp() {
+  const f = caddyFixture();
+  const d = f.runtime.deployments[0];
+  const { request } = d.entry;
+  for (const declarations of [request.declarations, f.snapshot.input.declarations]) {
+    const other = structuredClone(declarations.resources.find(r => r.kind === 'Service'));
+    other.metadata.name = 'secondary';
+    other.spec.port = 9090;
+    declarations.resources.push(other);
+  }
+  const http = request.workloads[0];
+  request.workloads.push({ ...structuredClone(http), name: 'aux', serviceRef: 'secondary' });
+  http.resources.replicas = 2;
+  rebuild(d);
+  for (const c of runtimeObjects(d.entry.plan).filter(o => o.kind === 'container' &&
+    !d.objects.some(existing => existing.name === o.name))) {
+    c.id = hash(c.name);
+    d.objects.push(c);
+    for (const n of d.objects.filter(o => o.kind === 'network' && c.networks.includes(o.name))) n.attachments.push(c.id);
+    const ipv4 = c.labels['dev.bsk.service'] === 'aux' ? '172.20.0.9' : '172.20.0.3';
+    d.addresses.push({ ...d.addresses[0], containerId: c.id, ipv4 });
+  }
+  return setup(f);
+}
+
+test('the worker receives the selected service and only its two replicas enter Caddy', async () => {
+  const s = multiHttp();
+  const read = s.options.readRuntime;
+  const selections = [];
+  s.options.readRuntime = q => {
+    selections.push(q.plans.find(p => p.planId === s.deployments[0].planId).serviceRef);
+    return read(q);
+  };
+  let json;
+  s.options.validator.validate = q => { json = q.configJson; return true; };
+  const result = await s.run();
+  assert.equal(result.state, 'passed');
+  assert.deepEqual(selections, ['http', 'http']);
+  const routes = JSON.parse(json).apps.http.servers.bsk.routes.filter(r => r.match?.[0].host[0].endsWith('.alpha.test'));
+  assert.ok(routes.length > 0);
+  for (const r of routes) assert.deepEqual(r.handle.at(-1).upstreams, [{ dial: '172.20.0.2:8080' }, { dial: '172.20.0.3:8080' }]);
+  assert.doesNotMatch(json, /172\.20\.0\.9|:9090/);
+
+  const { input } = s.snapshot;
+  input.deployments[0].resource.spec.serviceRef = 'secondary';
+  for (const r of input.routes.filter(r => r.metadata.projectRef === 'alpha')) r.spec.serviceRef = 'secondary';
+  recandidate(s.fixture);
+  assert.equal((await s.run()).state, 'passed');
+  assert.deepEqual(selections.slice(2), ['secondary', 'secondary']);
+  assert.match(json, /172\.20\.0\.9:9090/);
+  assert.doesNotMatch(json, /172\.20\.0\.[23]:8080/);
+});
+
+test('unselected ingress members still require complete, unique and authorized peer evidence', async () => {
+  for (const mutate of [
+    (d, i) => d.ingressPeers.splice(i, 1),
+    (d, i) => d.ingressPeers.push(d.ingressPeers[i]),
+    (d, i) => { d.ingressPeers[i].containerId = 'f'.repeat(64); },
+    (d, i) => { d.ingressPeers.splice(i, 1); d.addresses.splice(i, 1); },
+    (d, i) => { d.ingressPeers[i].ipv4 = d.addresses[i].ipv4 = '172.20.0.2'; },
+    (d, i) => { d.ingressPeers[i].subnet = d.addresses[i].subnet = '172.20.0.0/25'; },
+    (d, i) => { d.ingressPeers[i].networkId = d.addresses[i].networkId =
+      d.objects.find(o => o.kind === 'network' && o.name.endsWith('data')).id; },
+    (d, i) => { d.objects.find(o => o.id === d.addresses[i].containerId).labels['com.docker.compose.service'] = 'http'; }
+  ]) {
+    const s = multiHttp();
+    const d = s.deployments[0];
+    mutate(d, d.addresses.findIndex(a => a.ipv4 === '172.20.0.9'));
+    await rejected(s, 'OBSERVATION_CONTRADICTORY');
+    assert.ok(!s.calls.includes('validate'));
+  }
 });
 
 test('validator fails closed for invalid config, unavailable tooling, timeouts and version divergence', async () => {
