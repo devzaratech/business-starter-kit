@@ -34,8 +34,30 @@ Order and duplicates do not affect identity. Conflicting sets fail with
 match the container's configured image reference and a matching repository
 digest for that image object. Missing evidence fails closed. Do not substitute
 desired values from inventory for observed fields, or echo the requested
-source/engine IDs as evidence of what was connected. ES2's approved secret-mount
-normalization still applies. Never put secret source paths or values in this port.
+source/engine IDs as evidence of what was connected.
+
+### Secret mounts
+
+Keep full ES2 plans in trusted worker memory. Resolve each requested plan ID
+against the validated inventory for this host and revision. Fail if unavailable.
+Never send plans with source paths, raw binds or secret values through
+`readRuntime`. For each bind, use ES2 `validateSecretMount` with the authorized
+service and source verifier. This checks the actual source, destination,
+bind type, read-only flag and provider approval before normalization.
+
+Return only `{ ref, sourceId, target, readOnly }` for each approved mount.
+Compute `sourceId` using the edge model's canonical
+`hash({ planId, service, containerId, source })` with the Compose workload
+name and the verified source. This identifier binds evidence to its scope.
+Only the trusted worker can establish authorization. The identifier provides
+neither authentication nor secrecy and must stay private.
+
+The adapter checks this identity against the admitted service binding before
+restoring the source in a private copy for B1. Unchanged ES2 `inspectLimits`
+then compares the complete mount list against `secretMounts`. Keep paths and
+values out of results, diagnostics, logs and errors.
+
+### Validator
 
 The validation interface supplies no tool path, install mechanism or shell
 arguments. A future runner can send the native JSON to the pinned

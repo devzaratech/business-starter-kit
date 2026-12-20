@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { caddyFixture, recandidate } from '../test-support/caddy.mjs';
+import { caddyFixture, recandidate, rebuild } from '../test-support/caddy.mjs';
+import { secretMounts, validateSecretMount } from '../../compose/lib/secrets.mjs';
+import { hash } from '../lib/model.mjs';
 import { createCaddyPreflight } from '../adapters/caddy/preflight.mjs';
 
 function setup() {
@@ -162,6 +164,63 @@ for (const otherDeployment of [0, 1]) {
     assert.deepEqual(await s.run(), result);
   });
 }
+
+function withSecret() {
+  const s = setup();
+  const deployment = s.runtime.deployments[0];
+  const { request } = deployment.entry;
+  const { installationRef, projectRef, environmentRef } = request.target;
+  for (const declarations of [request.declarations, s.snapshot.input.declarations]) {
+    declarations.resources.find(r => r.kind === 'Service' && r.metadata.projectRef === projectRef).spec.secretRefs = ['token'];
+  }
+  request.secretProvider = { kind: 'disposable-synthetic', bindings: [
+    { installationRef, projectRef, environmentRef, serviceRef: 'http', ref: 'token' }
+  ] };
+  rebuild(deployment);
+  const { plan } = deployment.entry;
+  const d = s.deployments[0];
+  d.planId = plan.planId;
+  const http = d.objects.find(o => o.kind === 'container' && o.labels['dev.bsk.service'] === 'http');
+  const [expected] = secretMounts(plan, 'http');
+  const raw = { Type: 'bind', Source: expected.source, Destination: expected.target, RW: false };
+  const approved = validateSecretMount(plan, 'http', raw, (p, service, mount) =>
+    p === plan && service === 'http' && mount.source === expected.source);
+  const { source, ...mount } = approved;
+  const sourceId = hash({ planId: plan.planId, service: 'http', containerId: http.id, source });
+  http.secretMounts = [{ ...mount, sourceId }];
+  return { s, http, approved };
+}
+
+test('ES2 verified mounts cross the runtime port without source paths or values', async () => {
+  const { s, approved } = withSecret();
+  const read = s.options.readRuntime;
+  const exchanges = [];
+  s.options.readRuntime = q => {
+    const sample = read(q);
+    exchanges.push(q, sample);
+    return sample;
+  };
+  const result = await s.run();
+  assert.equal(result.state, 'passed');
+  assert.equal(JSON.stringify([exchanges, result]).includes(approved.source), false);
+  s.options.readRuntime = () => { throw new Error(approved.source + ' synthetic-canary'); };
+  const failure = await rejected(s, 'OBSERVATION_UNAVAILABLE');
+  assert.doesNotMatch(JSON.stringify(failure), /synthetic-canary|bsk-fixture-secrets/);
+});
+
+test('mount evidence rejects raw paths, substitution, wrong destination, write access and service reuse', async () => {
+  const { s, http, approved } = withSecret();
+  const [mount] = http.secretMounts;
+  for (const evidence of [[], [approved], [{ ...mount, sourceId: '0'.repeat(64) }],
+    [{ ...mount, target: '/unexpected' }], [{ ...mount, readOnly: false }], [mount, mount]]) {
+    http.secretMounts = evidence;
+    await rejected(s, 'RUNTIME_POLICY');
+  }
+  http.secretMounts = [mount];
+  s.deployments[0].objects.find(o => o.kind === 'container' && o.labels['dev.bsk.service'] === 'db').secretMounts = [mount];
+  await rejected(s, 'RUNTIME_POLICY');
+  assert.ok(!s.calls.includes('validate'));
+});
 
 test('container-side IP and network-side peer/IPAM evidence must agree', async () => {
   for (const [key, value] of [['ipv4', '172.20.0.3'], ['networkId', 'a'.repeat(64)], ['subnet', '172.20.0.0/25']]) {

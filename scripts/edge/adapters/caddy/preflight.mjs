@@ -95,7 +95,7 @@ export function createCaddyPreflight({ scope: configuredScope, readRegistry, rea
         const sampleScope = { ...scope };
         const started = now();
         const sample = await call(readRuntime, 'OBSERVATION_UNAVAILABLE', {
-          scope: { ...sampleScope }, plans: structuredClone(entries.map(e => e.plan))
+          scope: { ...sampleScope }, plans: entries.map(e => ({ planId: e.plan.planId }))
         });
         const runtime = runtimeBundle(sample, candidate, sampleScope, entries, started, now());
         const render = renderCaddy(candidate, { snapshot, runtime });

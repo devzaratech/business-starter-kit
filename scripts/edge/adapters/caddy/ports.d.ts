@@ -58,7 +58,10 @@ export interface RuntimeObservation {
   collectedAt: number;
   deployments: Array<{
     planId: string;
-    objects: TrustedComposeRuntime['deployments'][number]['objects'];
+    /** ES2 objects with worker-verified, source-free mount evidence. */
+    objects: Array<Record<string, unknown> & {
+      secretMounts?: Array<{ ref: string; sourceId: string; target: string; readOnly: true }>;
+    }>;
     addresses: TrustedComposeRuntime['deployments'][number]['addresses'];
     /** Independently normalized from ingress network inspect and IPAM. */
     ingressPeers: Array<{ containerId: string; networkId: string; ipv4: string; subnet: string }>;
@@ -83,7 +86,7 @@ export interface CaddyPreflightOptions {
   readRegistry: (signal: AbortSignal) => PortResult<unknown>;
   readInventory: (signal: AbortSignal) => PortResult<unknown>;
   /** Verify the configured engine identity on each collection. Report actual source and engine identities. */
-  readRuntime: (query: { scope: PreflightScope; plans: unknown[] }, signal: AbortSignal) => PortResult<RuntimeObservation>;
+  readRuntime: (query: { scope: PreflightScope; plans: Array<{ planId: string }> }, signal: AbortSignal) => PortResult<RuntimeObservation>;
   /** Read-only operations on the same operator-pinned tool. No discovery, fallback or activation. */
   validator: {
     version: (signal: AbortSignal) => PortResult<string>;

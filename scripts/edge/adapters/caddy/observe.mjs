@@ -25,6 +25,24 @@ export function selectAdmissions(inventory, candidate) {
   return [...entries.values()].sort((a, b) => compare(a.plan.planId, b.plan.planId));
 }
 
+// Restore the ES2 representation only in the private B1 input. The worker has
+// already authorized the actual bind with validateSecretMount on this engine.
+function composeObject(plan, object) {
+  if (object?.kind !== 'container' || !Object.hasOwn(object, 'secretMounts')) return object;
+  const service = object.labels?.['dev.bsk.service'];
+  const bindings = plan.compose.services[service]?.secrets ?? [];
+  if (!Array.isArray(object.secretMounts) || object.secretMounts.length !== bindings.length) reject('RUNTIME_POLICY');
+  const secretMounts = object.secretMounts.map(m => {
+    if (!fields(m, ['ref', 'sourceId', 'target', 'readOnly'])) reject('RUNTIME_POLICY');
+    const binding = bindings.find(b => b.target === m.ref);
+    const source = binding && plan.compose.secrets[binding.source]?.file;
+    if (!source || m.sourceId !== hash({ planId: plan.planId, service, containerId: object.id, source })) reject('RUNTIME_POLICY');
+    // Preserve the observed fields for inspectLimits' exact comparison.
+    return { ref: m.ref, source, target: m.target, readOnly: m.readOnly };
+  });
+  return { ...object, secretMounts };
+}
+
 export function runtimeBundle(sample, candidate, scope, entries, started, finished) {
   if (!fields(sample, ['scope', 'collectedAt', 'deployments']) || !Array.isArray(sample.deployments) ||
     sample.deployments.length !== entries.length) reject('OBSERVATION_INCOMPLETE');
@@ -43,7 +61,8 @@ export function runtimeBundle(sample, candidate, scope, entries, started, finish
   const deployments = entries.map(entry => {
     const d = byPlan.get(entry.plan.planId);
     if (!d) reject('OBSERVATION_INCOMPLETE');
-    return { entry, objects: d.objects, addresses: d.addresses };
+    if (!Array.isArray(d.objects) || d.objects.length > 2200) reject('RUNTIME_INPUT');
+    return { entry, objects: d.objects.map(o => composeObject(entry.plan, o)), addresses: d.addresses };
   });
   return { apiVersion: 'bsk.caddy.runtime/v0alpha1', candidatePlanId: candidate.planId,
     registryGeneration: candidate.registryGeneration,
