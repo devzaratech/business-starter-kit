@@ -42,9 +42,9 @@ The first milestone is a deployable multi-tenant SaaS skeleton with:
 - NodeJS integration service
 - Web application shell
 - PostgreSQL
-- Redis
+- Redis (optional profile)
 - SeaweedFS S3-compatible storage
-- n8n automation
+- n8n automation (optional profile)
 - Supabase/PostgREST optional profile
 - RBAC foundations
 - Audit log foundations
@@ -105,8 +105,9 @@ git commit -m "chore: initialize business starter kit structure"
 
 ## Running the Full Stack (Apps Included)
 
-The lean default above starts only the shared infrastructure (PostgreSQL, Redis,
-SeaweedFS, n8n) so the stack stays cheap and fast on a small VPS. To also build
+The lean default above starts only PostgreSQL and SeaweedFS so the stack stays
+cheap and fast on a small VPS. Redis and n8n are
+[optional](docs/deployment/vps-docker-compose.md#optional-services). To also build
 and run the application services (Spring Boot API, Node integration service, web
 app, worker) behind the reverse proxy, enable the `apps` Compose profile:
 

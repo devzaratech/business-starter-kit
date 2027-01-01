@@ -5,9 +5,9 @@ The lean deployment profile is intended for low-cost VPS environments.
 ## Target Services
 
 - PostgreSQL
-- Redis
+- Redis (optional)
 - SeaweedFS
-- n8n
+- n8n (optional)
 - Spring Boot API
 - NodeJS integration service
 - Web application
@@ -15,12 +15,39 @@ The lean deployment profile is intended for low-cost VPS environments.
 
 ## Start Local Infrastructure
 
-The default (lean) startup brings up only shared infrastructure:
+The default (lean) startup brings up only PostgreSQL and SeaweedFS:
 
 ```bash
 cp .env.example .env
 docker compose -f infra/compose/docker-compose.vps.yml up -d
 ```
+
+## Optional Services
+
+Redis and n8n do not start by default. No bundled application needs them.
+
+```bash
+make up PROFILES="redis n8n"
+```
+
+For environments started with `make deploy-<env>`, set `COMPOSE_PROFILES=redis,n8n`
+in the env file instead. A `--profile` flag replaces that list, so with flags name
+every profile you want.
+
+Check the license of the version you run:
+
+| Service | License |
+|---|---|
+| Redis | Up to 7.2: BSD-3-Clause. 7.4: RSALv2 or SSPLv1. 8 and later: RSALv2, SSPLv1 or AGPLv3 ([source](https://redis.io/legal/licenses/)). The `redis:7-alpine` tag can move to 7.4. |
+| n8n | Sustainable Use License, which is not open source and limits commercial use. Files marked `.ee.` need an enterprise license ([source](https://docs.n8n.io/n8n-community-license)). |
+| MongoDB (separate [profile](../database/mongodb-optional-profile.md)) | SSPLv1, which is not OSI-approved ([source](https://www.mongodb.com/legal/licensing/server-side-public-license/faq)). |
+
+### Upgrading an existing environment
+
+Redis and n8n used to start by default. If an environment uses them, add
+`COMPOSE_PROFILES` to its env file **before** the next deployment. Otherwise
+Compose stops managing them, and their containers may be left running without
+updates or be removed. Their named volumes are not deleted.
 
 ## Start the Full Stack (Apps Included)
 
@@ -66,12 +93,12 @@ Do not deploy with `config/env/*.example` files outside disposable local tests.
 ## Stop Infrastructure
 
 ```bash
-docker compose -f infra/compose/docker-compose.vps.yml --profile apps down
+docker compose -f infra/compose/docker-compose.vps.yml --profile apps --profile redis --profile n8n down
 ```
 
 ## Healthchecks
 
-PostgreSQL, Redis and the application services define healthchecks, and startup
+PostgreSQL, Redis (when enabled) and the application services define healthchecks, and startup
 ordering uses dependency conditions so dependent services wait for healthy ones.
 
 ## Production Notes

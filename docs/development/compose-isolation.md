@@ -13,7 +13,7 @@ no resource is migrated or adopted automatically. ES3 gateways/TLS are absent.
 
 ## Local workflow
 
-Use the existing Node >=20 and locked Ajv dependencies. From the repository root:
+Use the existing Node >=22.12 and locked Ajv dependencies. From the repository root:
 
 ```bash
 node scripts/compose/cli.mjs plan scripts/compose/fixtures/request-a.json

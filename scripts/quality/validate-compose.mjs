@@ -17,6 +17,9 @@ export const COMPOSE_CONFIGURATIONS = [
   { name: 'postgrest', envFile: '.env.example', composeFile: 'infra/compose/docker-compose.postgrest.yml' }
 ];
 
+// Off by default, but their published ports must still be checked for conflicts.
+const OPTIONAL_PROFILES = ['redis', 'n8n'];
+
 const COMPOSE_CONTROL_VARIABLES = [
   'COMPOSE_ENV_FILES',
   'COMPOSE_FILE',
@@ -105,10 +108,10 @@ export function findDuplicatePublishedBindings(model, environment) {
   return duplicates;
 }
 
-function runCompose(configuration, configArguments) {
+function runCompose(configuration, configArguments, profiles = OPTIONAL_PROFILES) {
   const result = spawnSync('docker', [
     'compose', '--env-file', configuration.envFile, '-f', configuration.composeFile,
-    'config', ...configArguments
+    ...profiles.flatMap((profile) => ['--profile', profile]), 'config', ...configArguments
   ], {
     cwd: REPOSITORY_ROOT,
     encoding: 'utf8',
@@ -143,7 +146,9 @@ export function validateComposeConfigurations(configurations = COMPOSE_CONFIGURA
 
     const renderedModel = JSON.parse(runCompose(configuration, ['--format', 'json']));
     const n8nTargets = (renderedModel.services?.n8n?.ports ?? []).map(({ target }) => target);
-    return { name: configuration.name, n8nTargets };
+    const defaultServices = runCompose(configuration, ['--services'], [])
+      .split(/\r?\n/).filter(Boolean).sort();
+    return { name: configuration.name, n8nTargets, defaultServices };
   });
 }
 

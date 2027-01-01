@@ -89,6 +89,8 @@ diagnose_env() {
     -f "$COMPOSE" \
     --profile apps \
     --profile php \
+    --profile redis \
+    --profile n8n \
     config --services > "$TMP/services.txt"; then
     echo "OK: compose renders"
     cat "$TMP/services.txt"
@@ -103,6 +105,8 @@ diagnose_env() {
     -f "$COMPOSE" \
     --profile apps \
     --profile php \
+    --profile redis \
+    --profile n8n \
     config --format json > "$TMP/compose.json"; then
     echo "OK: compose JSON rendered"
   else
@@ -155,6 +159,7 @@ PY
 
   echo
   echo "== 7. VPS port listeners for Compose-published ports =="
+  echo "Redis and n8n are optional; a warning is expected when their profile is off."
   if [ -s "$TMP/published-ports.tsv" ]; then
     cat "$TMP/published-ports.tsv" | while IFS=$'\t' read -r svc host_ip host_port target proto; do
       check_port "${env^^} $svc" "$host_port"

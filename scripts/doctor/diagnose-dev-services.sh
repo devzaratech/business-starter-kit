@@ -31,6 +31,8 @@ if docker compose \
   -f "$COMPOSE" \
   --profile apps \
   --profile php \
+  --profile redis \
+  --profile n8n \
   config --services > "$TMP/dev-services.txt"; then
   echo "OK: compose renders"
   cat "$TMP/dev-services.txt"
@@ -63,6 +65,7 @@ check_port() {
   fi
 }
 
+echo "Redis and n8n are optional; a warning is expected when their profile is off."
 check_port "DEV n8n" 15678
 check_port "DEV Postgres" 15432
 check_port "DEV Redis" 16379

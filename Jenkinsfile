@@ -6,7 +6,7 @@
 // works even on a minimal Jenkins controller.
 //
 // Expected agent tooling (configure as Jenkins Global Tools or install on the
-// agent): JDK 17, Maven 3.9+, Node.js 20+, Docker CLI (only when BUILD_IMAGES or
+// agent): JDK 17, Maven 3.9+, Node.js 22.12+, Docker CLI (only when BUILD_IMAGES or
 // DEPLOY is used). See docs/ci-cd/jenkins-strategy.md.
 
 pipeline {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased - Component maintenance
+
+- **Breaking default:** Redis and n8n are now opt-in Compose profiles. Before the next deployment, environments that use them must set `COMPOSE_PROFILES` in their env file. See `docs/deployment/vps-docker-compose.md`.
+- Documented the licenses of Redis, n8n and MongoDB, which are not open source in every version.
+- Moved application images and the main CI from Node.js 20, which is end of life, to Node.js 24 LTS. The minimum is now 22.12.
+- Updated the Spring API from Spring Boot 3.3.0 to 4.2.1 and the web build from Vite 5 to Vite 8.
+- Updated transitive npm packages to resolve the advisories reported by `npm audit`.
+
 ## 0.4.0 - Golden Path foundation guardrails
 
 - Adopted Apache-2.0 for the BSK core.

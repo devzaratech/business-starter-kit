@@ -34,8 +34,6 @@ REQUIRED_KEYS=(
   "POSTGRES_PASSWORD"
   "POSTGRES_HOST_BIND"
   "POSTGRES_HOST_PORT"
-  "REDIS_HOST_BIND"
-  "REDIS_HOST_PORT"
   "SEAWEED_S3_HOST_BIND"
   "SEAWEED_S3_HOST_PORT"
   "REVERSE_PROXY_HTTP_BIND"
@@ -43,15 +41,20 @@ REQUIRED_KEYS=(
   "S3_BUCKET"
   "S3_ACCESS_KEY"
   "S3_SECRET_KEY"
-  "N8N_HOST"
-  "N8N_PORT"
-  "N8N_BASIC_AUTH_USER"
-  "N8N_BASIC_AUTH_PASSWORD"
-  "N8N_IMAGE"
-  "N8N_HOST_BIND"
-  "N8N_HOST_PORT"
   "JWT_SECRET"
 )
+
+# Keys of optional services are required only when their profile is enabled.
+enabled_profiles="$(sed -n 's/^COMPOSE_PROFILES=//p' "$ENV_FILE" | tail -1 | tr -d "\"' \r")"
+if [[ ",${enabled_profiles}," == *",redis,"* ]]; then
+  REQUIRED_KEYS+=("REDIS_HOST_BIND" "REDIS_HOST_PORT")
+fi
+if [[ ",${enabled_profiles}," == *",n8n,"* ]]; then
+  REQUIRED_KEYS+=(
+    "N8N_HOST" "N8N_PORT" "N8N_BASIC_AUTH_USER" "N8N_BASIC_AUTH_PASSWORD"
+    "N8N_IMAGE" "N8N_HOST_BIND" "N8N_HOST_PORT"
+  )
+fi
 
 errors=0
 

@@ -12,6 +12,10 @@ name: business-starter-kit
 #
 #   docker compose -f infra/compose/docker-compose.vps.yml --profile apps up -d
 #
+# Redis and n8n are optional. Enable them with --profile redis / --profile n8n, or
+# persistently with COMPOSE_PROFILES=redis,n8n in the env file. Neither is open
+# source in every version: see docs/deployment/vps-docker-compose.md.
+#
 # Port convention:
 # - Internal container ports stay stable across all environments.
 # - Host ports and bind addresses are environment-specific through env files.
@@ -47,6 +51,7 @@ services:
     image: redis:7-alpine
     container_name: bsk-${APP_ENV:-dev}-redis
     restart: unless-stopped
+    profiles: ["redis"]
     ports:
       - "${REDIS_HOST_BIND:-127.0.0.1}:${REDIS_HOST_PORT:-6379}:6379"
     volumes:
@@ -114,6 +119,7 @@ services:
     image: ${N8N_IMAGE:-n8nio/n8n:1.121.0}
     container_name: bsk-${APP_ENV:-dev}-n8n
     restart: unless-stopped
+    profiles: ["n8n"]
     environment:
       N8N_HOST: ${N8N_HOST:-localhost}
       N8N_PORT: ${N8N_PORT:-5678}

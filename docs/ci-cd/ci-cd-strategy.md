@@ -45,5 +45,5 @@ code, not YAML or Groovy. Workspace verification subsequently uses normal
 `npm ci` so its existing install scripts still run.
 
 Architecture tests use native Node test discovery from `scripts/architecture`,
-without shell globs. GitHub runs this gate on Ubuntu and Windows with Node 20,
+without shell globs. GitHub runs this gate on Ubuntu and Windows with Node 24,
 and both matrix results are required by the aggregate quality gate.
