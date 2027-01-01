@@ -1,0 +1,23 @@
+{
+  "runId": 41555539789,
+  "runAttempt": 1,
+  "workflow": ".github/workflows/es2-runtime.yml",
+  "actor": "devzaratech",
+  "commit": "738ca3f86e238e887080f088b77f382d26f7b5fc",
+  "startedAt": "2026-11-03T00:49:11Z",
+  "completedAt": "2026-11-03T00:51:24Z",
+  "harnessResult": { "status": "demonstrated", "checksPassed": true },
+  "artifact": {
+    "id": 13194831080,
+    "sizeInBytes": 67033,
+    "sha256": "b220c6e38db841d49ce7ff341990910a1682ad4f9e83b1dbacb9389ff3b22e8f",
+    "availability": "expired; not retained in this repository"
+  },
+  "recordedFrom": "GitHub Actions job log and run metadata, read 2027-01-01",
+  "inference": "At this commit the harness reports 'demonstrated' only when all 13 required checks pass and both remaining gaps (synthetic SecretRef and expected-resource label drift) are removed.",
+  "notRecoverable": [
+    "per-check results",
+    "engine, Compose and kernel versions",
+    "checksums and cgroup observations"
+  ]
+}

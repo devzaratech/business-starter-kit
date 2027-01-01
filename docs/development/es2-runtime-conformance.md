@@ -4,6 +4,10 @@ Update 2026-11-01: the first authorized execution passed ten runtime checks but
 failed final shutdown verification. See the [investigation and targeted fix](es2-daemon-shutdown-investigation.md).
 The preparation status below is historical; ES2 remains incomplete.
 
+Update 2027-01-01: [run 41555539789](evidence/es2-runtime-41555539789.json) at `738ca3f`
+reported `demonstrated` with every required check passed. Owner acceptance is
+pending; see the [backlog](../engineering/ESX_BACKLOG.md).
+
 Status: **prepared, not executed; ES2 runtime conformance remains unproven**.
 PR #9 is merged as `5da56dea6b650ecd866224a393008a172e5dcb8d`. This follow-up
 adds tests and an opt-in harness around that driver; it does not add a deployment
