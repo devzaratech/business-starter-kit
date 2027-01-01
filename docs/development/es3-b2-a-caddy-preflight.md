@@ -6,6 +6,8 @@ The function accepts an ES3-A `IngressCandidate`. It is a worker integration
 boundary with no HTTP handler, Docker discovery, default socket, or executable
 runner. The provider-neutral `IngressDriver` and ES1/ES2 data formats are unchanged.
 
+The [ES3-B2-B1 observer](es3-b2-b1-compose-observer.md) implements the `readRuntime` port.
+
 ## Worker wiring
 
 Construct the worker from operator-controlled configuration. Keep the port
