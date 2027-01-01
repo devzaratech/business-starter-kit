@@ -2,6 +2,7 @@
 
 ## Start here
 - The sole active long-term implementation roadmap is [BSK Agent Master Plan](docs/superpowers/plans/2026-10-28-bsk-agent-master-plan.md).
+- Current progress, evidence and the next eligible increment are in the [ESX operational backlog](docs/engineering/ESX_BACKLOG.md). Read it before choosing work and update it in the same pull request.
 - Check existing accepted ADRs and code before taking any task; the roadmap describes planned work, not deployed features.
 - **PR0 / ES0 is merged** (architecture audit/contracts); **PR1 / ES1 is merged** (offline declarations/planning, baseline `c9ba057`). These milestones do not establish runtime conformance. Continue with separately scoped Engineering Vertical Slices ES2–ES6 before any business vertical. Never bundle PR1–PR12 into one task.
 - **Engineering Vertical Slices** are platform conformance tests with synthetic non-business workloads; the Engineering Golden Path Baseline (EGPB) covers ES0–ES6.
