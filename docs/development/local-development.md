@@ -5,15 +5,17 @@ This guide gets a new developer productive quickly.
 ## Prerequisites
 
 - Docker and Docker Compose v2.20+ (the Compose files use `include` and profiles).
-- Node.js 20+ and npm.
+- Node.js 24 LTS and npm (22.12 is the minimum).
 - JDK 17 and Maven 3.9+ (for the Spring Boot API).
 
 ## First-Time Setup
 
 ```bash
 cp .env.example .env          # create a local env file
-make up                       # start lean infrastructure (pg, redis, seaweed, n8n)
+make up                       # start lean infrastructure (pg, seaweed)
 ```
+
+Redis and n8n are optional: `make up PROFILES="redis n8n"`.
 
 To also build and run the application services behind the reverse proxy:
 
@@ -40,7 +42,7 @@ make up-full                  # infra + apps + Caddy reverse proxy
 | Web application | http://localhost/ |
 | Spring Boot API | http://localhost/api/ |
 | Node integration API | http://localhost/api/node/ |
-| n8n | http://localhost:5678/ |
+| n8n (optional) | http://localhost:5678/ |
 | SeaweedFS S3 | http://localhost:8333/ |
 
 ## Running Tests Without Docker

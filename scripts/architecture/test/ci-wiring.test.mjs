@@ -35,12 +35,12 @@ test('PR CI includes the actual Foundation Guardrails base', async () => {
   assert.match(pullRequests, /^      - chore\/multi-env-hardening$/m);
 });
 
-test('architecture CI covers Windows and Node 20', async () => {
+test('architecture CI covers Windows and Node 24', async () => {
   const pipeline = await readFile(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
   const architecture = pipeline.split('  architecture-guardrails:')[1]?.split('  spring-api-tests:')[0] ?? '';
   assert.match(architecture, /os: \[ubuntu-latest, windows-latest\]/);
   assert.match(architecture, /runs-on: \$\{\{ matrix\.os \}\}/);
-  assert.match(architecture, /node-version: '20'/);
+  assert.match(architecture, /node-version: '24'/);
 });
 
 test('architecture:test uses native discovery without shell wildcard expansion', async () => {
@@ -76,5 +76,5 @@ test('CI and local quality gates run the real env-aware infrastructure tests', a
 
   const githubCi = await readFile(resolve(root, '.github/workflows/ci.yml'), 'utf8');
   const composeJob = githubCi.split('  docker-compose-validation:')[1]?.split('  sonarqube:')[0] ?? '';
-  assert.match(composeJob, /node-version: '20'/);
+  assert.match(composeJob, /node-version: '24'/);
 });

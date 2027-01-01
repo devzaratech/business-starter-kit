@@ -53,6 +53,9 @@ test('actual example environments render with unique bindings and stable n8n por
   for (const result of results.filter(({ name }) =>
     ['local', 'dev', 'qa', 'uat', 'staging', 'prod', 'vps'].includes(name))) {
     assert.deepEqual(result.n8nTargets, [5678], `${result.name} must publish only n8n container port 5678`);
+    assert.deepEqual(result.defaultServices,
+      ['postgres', 'seaweed-filer', 'seaweed-master', 'seaweed-s3', 'seaweed-volume'],
+      `${result.name} must keep Redis and n8n opt-in`);
   }
 
   assert.equal(COMPOSE_CONFIGURATIONS.length, 10);

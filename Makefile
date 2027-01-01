@@ -1,6 +1,10 @@
 SHELL := /bin/bash
 
 COMPOSE_VPS := infra/compose/docker-compose.vps.yml
+# Optional services, for example: make up PROFILES="redis n8n"
+PROFILES ?=
+PROFILE_FLAGS := $(addprefix --profile ,$(PROFILES))
+ALL_PROFILES := --profile apps --profile redis --profile n8n
 SUPABASE_ENV ?= local
 ifneq ($(origin ENV), undefined)
 SUPABASE_ENV := $(ENV)
@@ -13,7 +17,7 @@ endif
 help:
 	@echo "Business Starter Kit commands"
 	@echo "  make init               Copy .env.example to .env if missing"
-	@echo "  make up                 Start lean infrastructure stack"
+	@echo "  make up                 Start PostgreSQL and SeaweedFS (add PROFILES=\"redis n8n\" for more)"
 	@echo "  make up-full            Start infrastructure + application services (apps profile)"
 	@echo "  make down               Stop the stack"
 	@echo "  make logs               Follow Docker logs"
@@ -40,19 +44,19 @@ init:
 	@test -f .env || cp .env.example .env
 
 up: init
-	docker compose -f $(COMPOSE_VPS) up -d
+	docker compose -f $(COMPOSE_VPS) $(PROFILE_FLAGS) up -d
 
 up-full: init
-	docker compose -f $(COMPOSE_VPS) --profile apps up -d
+	docker compose -f $(COMPOSE_VPS) --profile apps $(PROFILE_FLAGS) up -d
 
 down:
-	docker compose -f $(COMPOSE_VPS) --profile apps down
+	docker compose -f $(COMPOSE_VPS) $(ALL_PROFILES) down
 
 logs:
-	docker compose -f $(COMPOSE_VPS) logs -f
+	docker compose -f $(COMPOSE_VPS) $(ALL_PROFILES) logs -f
 
 ps:
-	docker compose -f $(COMPOSE_VPS) --profile apps ps
+	docker compose -f $(COMPOSE_VPS) $(ALL_PROFILES) ps
 
 build-images:
 	docker compose -f $(COMPOSE_VPS) --profile apps build

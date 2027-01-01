@@ -1,6 +1,6 @@
 # n8n Workflow Automation Strategy
 
-n8n is the recommended tool for business workflow orchestration, especially for
+n8n is an optional, source-available tool for business workflow orchestration, especially for
 workflows that change frequently and do not require strong transactional
 guarantees.
 
@@ -34,5 +34,7 @@ guarantees.
 
 ## Runtime
 
-n8n runs in the default Compose stack, backed by the shared PostgreSQL database.
+n8n runs when the `n8n` Compose profile is enabled, backed by the shared PostgreSQL
+database. See [Optional Services](../deployment/vps-docker-compose.md#optional-services)
+for how to enable it and for its license limits.
 In production, place the n8n admin UI behind a private network or VPN.

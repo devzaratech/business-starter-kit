@@ -38,6 +38,8 @@ for ENV in "${ENVS[@]}"; do
     -f "$COMPOSE_FILE" \
     --profile apps \
     --profile php \
+    --profile redis \
+    --profile n8n \
     config > "$OUT" 2>"$TMP_DIR/${ENV}.err"; then
     echo "ERROR: docker compose config failed for $ENV"
     cat "$TMP_DIR/${ENV}.err"

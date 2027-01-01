@@ -39,7 +39,7 @@ Configure these as Jenkins Global Tools or install them on the build agent:
 
 - JDK 17
 - Maven 3.9+
-- Node.js 20+
+- Node.js 24 LTS (22.12 is the minimum)
 - Docker CLI (only needed for `BUILD_IMAGES` / `DEPLOY`)
 
 ## Required Credentials

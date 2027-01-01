@@ -2,7 +2,7 @@
 
 BSK can validate Project, Environment and HTTP Service declarations and produce
 a deterministic declaration plan. This additive path uses the existing Node.js
->=20 and locked Ajv dependency. Install from the repository root with
+>=22.12 and locked Ajv dependency. Install from the repository root with
 `npm ci --ignore-scripts`; no daemon, database, cloud account or credentials are
 needed. The existing legacy environment helpers and deploy commands are unchanged.
 
