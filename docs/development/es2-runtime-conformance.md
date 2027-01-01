@@ -4,7 +4,7 @@ Update 2026-11-01: the first authorized execution passed ten runtime checks but
 failed final shutdown verification. See the [investigation and targeted fix](es2-daemon-shutdown-investigation.md).
 The preparation status below is historical; ES2 remains incomplete.
 
-Update 2027-01-01: [run 41555539789](evidence/es2-runtime-41555539789.json) at `738ca3f`
+Update 2027-01-01: [run 53107188945](evidence/es2-runtime-53107188945.json) at `39b5dff`
 reported `demonstrated` with every required check passed. Owner acceptance is
 pending; see the [backlog](../engineering/ESX_BACKLOG.md).
 

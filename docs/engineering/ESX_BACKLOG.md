@@ -34,7 +34,7 @@ Skipped checks and results from another SHA are not a pass.
 |---|---|---|---|---|
 | ES0 | IMPLEMENTED (`ea33b92`) | OFFLINE | PR #7 merged; ADRs 0006–0010 still say "Proposed" | Owner acceptance of the ADRs |
 | ES1 | VERIFIED offline (`c9ba057`) | OFFLINE, Linux and Windows CI | PR #8 merged | Recorded owner acceptance |
-| ES2 | VERIFIED at runtime (`738ca3f`) | RUNTIME_PASS, run 41555539789 | **Pending** | ES2-ACCEPT |
+| ES2 | VERIFIED at runtime (`39b5dff`) | RUNTIME_PASS, run 53107188945 | **Pending** | ES2-ACCEPT |
 | ES3 | IN_PROGRESS | MOCK only, no proxy has ever served a request | Per PR | ES3-B2-B1 to ES3-C2 |
 | PR3 | PLANNED | NOT_RUN | — | Depends on ES3 |
 | ES4 | PLANNED | NOT_RUN | — | Depends on ES3 and PR3 |
@@ -48,22 +48,23 @@ Business verticals stay blocked until the reviewed ES0–ES6 gate.
 
 ### ES2-ACCEPT: owner review of the runtime evidence
 
-- **State:** BLOCKED on an owner decision.
-- **Evidence:** four owner-dispatched runs of the disposable harness.
+- **State:** BLOCKED on owner acceptance. The run was authorized, which is not acceptance.
+- **Evidence:** five owner-authorized runs of the disposable harness.
 
 | Run | Commit | Result |
 |---|---|---|
 | 40836112237 | `3a314eb` | Failed: `DAEMON_NEGATIVE` in cleanup, 10 of 11 checks passed |
 | 41546329044 | `4b43014` | All implemented checks passed, two gaps still open (`incomplete`) |
 | 41553676072 | `7981fd2` | Failed: label-drift fixture, corrected in PR #16 |
-| [41555539789](https://github.com/devzaratech/business-starter-kit/actions/runs/41555539789) | `738ca3f` | **`demonstrated`**: all 13 checks passed, no gaps left |
+| [41555539789](../development/evidence/es2-runtime-41555539789.json) | `738ca3f` | `demonstrated`, but its detailed artifact expired unsaved |
+| [53107188945](https://github.com/devzaratech/business-starter-kit/actions/runs/53107188945) | `39b5dff` | **`demonstrated`**: all 13 checks passed, no gaps left |
 
-- **Still valid on `main`:** `scripts/compose/` and its contracts have not changed since `738ca3f`.
-- **Limit:** the detailed artifact expired after seven days and was not saved. The
-  [durable record](../development/evidence/es2-runtime-41555539789.json) holds only what the
-  job log proves. Per-check results, versions and checksums cannot be reviewed any more.
-- **Next action:** the owner either accepts ES2 on that record, or authorizes one new run on a
-  reviewed SHA and saves its artifact here. Any change to `scripts/compose/` requires a new run.
+- **Saved evidence:** [per-check results](../development/evidence/es2-runtime-53107188945.json) with
+  versions, limits, load counters, denials, checksums and cleanup.
+- **Not covered by this run:** storage budgets are advisory, secrets are synthetic, and one platform
+  was tested (Engine 28.5.2, Compose 2.40.3, cgroup v2, amd64). Host root stays trusted.
+- **Next action:** the owner reviews the saved evidence and accepts ES2, or names what is missing.
+  Any change to `scripts/compose/` makes this evidence stale and requires a new authorized run.
 - **Risk:** the harness uses a privileged Docker-in-Docker on an ephemeral GitHub-hosted runner.
   Do not move it to a persistent or private runner. If hosted runners are ruled out, an
   equivalent disposable target needs its own approval.
